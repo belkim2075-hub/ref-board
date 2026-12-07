@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>콘텐츠 레퍼런스 아카이브 보드</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Inter 폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome 아이콘 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-layer-group text-base"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight leading-tight">Ref.Archive</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">릴스 · 쇼츠 · 레퍼런스 큐레이션 보드</p>
+        </div>
+      </div>
+
+      <!-- 우측 유틸리티 버튼 그룹 -->
+      <div class="flex items-center gap-2">
+        <!-- 검색창 (데스크톱) -->
+        <div class="relative hidden md:block">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="제목, 메모, URL 검색..."
+            class="pl-8 pr-3 py-1.5 text-sm bg-slate-100 border border-transparent focus:bg-white focus:border-indigo-500 rounded-lg outline-none w-56 transition"
+          />
+        </div>
+
+        <button
+          onclick="exportJSON()"
+          title="JSON 파일로 백업 내보내기"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer"
+        >
+          <i class="fa-solid fa-download text-slate-500"></i>
+          <span class="hidden sm:inline">내보내기</span>
+        </button>
+
+        <label
+          title="JSON 파일 불러오기"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer"
+        >
+          <i class="fa-solid fa-upload text-slate-500"></i>
+          <span class="hidden sm:inline">가져오기</span>
+          <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+
+        <button
+          onclick="openResetModal()"
+          title="샘플 데이터로 초기화"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer"
+        >
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">초기화</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. 상단 카테고리 관리 및 필터 영역 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md">Categories</span>
+          <h2 class="text-sm font-semibold text-slate-800">카테고리 필터 & 관리</h2>
+        </div>
+
+        <!-- 새 카테고리 추가 폼 -->
+        <form id="addCategoryForm" onsubmit="handleAddCategory(event)" class="flex items-center gap-2">
+          <input
+            type="text"
+            id="newCategoryInput"
+            placeholder="새 카테고리 이름 (예: 뷰티, 편집효과)"
+            maxlength="20"
+            class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none w-48 sm:w-56 transition"
+          />
+          <button
+            type="submit"
+            class="px-3.5 py-1.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>추가</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 카테고리 탭 리스트 -->
+      <div id="categoryTabsContainer" class="flex flex-wrap items-center gap-2 pt-1">
+        <!-- JS로 동적 렌더링 -->
+      </div>
+    </section>
+
+    <!-- 2. 레퍼런스 추가 입력 폼 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">New Link</span>
+          <h2 class="text-sm font-semibold text-slate-800">새 레퍼런스 등록 (링크 입력 시 썸네일·제목 자동 추출)</h2>
+        </div>
+        <span id="extractStatusBadge" class="hidden text-xs font-medium text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full items-center gap-1.5">
+          <i class="fa-solid fa-spinner fa-spin"></i> 메타데이터 추출 중...
+        </span>
+      </div>
+
+      <form id="addReferenceForm" onsubmit="handleAddReference(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <!-- 카테고리 선택 -->
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-slate-500 mb-1">카테고리</label>
+          <select
+            id="refCategorySelect"
+            class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none transition"
+          >
+            <!-- JS로 동적 채움 -->
+          </select>
+        </div>
+
+        <!-- URL 입력란 -->
+        <div class="md:col-span-4">
+          <label class="block text-xs font-medium text-slate-500 mb-1">콘텐츠 URL <span class="text-rose-500">*</span></label>
+          <div class="relative">
+            <i class="fa-solid fa-link absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              type="url"
+              id="refUrlInput"
+              required
+              placeholder="https://www.instagram.com/reels/... 또는 유튜브 링크"
+              class="w-full pl-8 pr-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none transition"
+            />
+          </div>
+        </div>
+
+        <!-- 제목 (선택: 비워두면 자동 추출) -->
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-slate-500 mb-1">제목 (미입력 시 자동)</label>
+          <input
+            type="text"
+            id="refTitleInput"
+            placeholder="자동 제목 추출"
+            class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none transition"
+          />
+        </div>
+
+        <!-- 연출 포인트 / 메모 -->
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-slate-500 mb-1">연출 포인트 / 메모</label>
+          <input
+            type="text"
+            id="refMemoInput"
+            placeholder="예: 0.5초 컷전환, 자막톤"
+            class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 outline-none transition"
+          />
+        </div>
+
+        <!-- 추가하기 버튼 -->
+        <div class="md:col-span-2 flex items-end">
+          <button
+            type="submit"
+            id="submitRefBtn"
+            class="w-full py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <i class="fa-solid fa-plus"></i>
+            <span>추가하기</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- 모바일 검색창 -->
+      <div class="mt-3 md:hidden relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input
+          type="text"
+          id="mobileSearchInput"
+          placeholder="제목, 메모, URL 검색..."
+          class="w-full pl-8 pr-3 py-2 text-sm bg-slate-100 border border-transparent focus:bg-white focus:border-indigo-500 rounded-xl outline-none transition"
+        />
+      </div>
+    </section>
+
+    <!-- 3. 레퍼런스 리스트업 영역 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <!-- 리스트 헤더 툴바 -->
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
+        <div class="flex items-center gap-2.5">
+          <h3 class="text-sm font-bold text-slate-800" id="currentFilterTitle">전체 레퍼런스</h3>
+          <span id="itemCountBadge" class="text-xs font-semibold text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full">0건</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- 보기 모드 전환 (테이블 리스트 / 그리드 카드) -->
+          <div class="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+            <button
+              id="viewTableBtn"
+              onclick="setViewMode('table')"
+              class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-800 shadow-2xs transition cursor-pointer"
+              title="리스트 표 보기"
+            >
+              <i class="fa-solid fa-list-ul mr-1"></i>리스트
+            </button>
+            <button
+              id="viewGridBtn"
+              onclick="setViewMode('grid')"
+              class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              title="카드 갤러리 보기"
+            >
+              <i class="fa-solid fa-grip mr-1"></i>카드뷰
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 테이블 뷰 컨테이너 -->
+      <div id="tableViewContainer" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-4 text-center w-14">No.</th>
+              <th class="py-3.5 px-4 w-40">썸네일</th>
+              <th class="py-3.5 px-4 w-32">카테고리</th>
+              <th class="py-3.5 px-4 min-w-[220px]">제목 & 연출 메모</th>
+              <th class="py-3.5 px-4 min-w-[220px]">원본 링크</th>
+              <th class="py-3.5 px-4 text-center w-28">관리</th>
+            </tr>
+          </thead>
+          <tbody id="referenceTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- JS 동적 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 카드 그리드 뷰 컨테이너 -->
+      <div id="gridViewContainer" class="hidden p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- JS 동적 렌더링 -->
+      </div>
+
+      <!-- 빈 상태 화면 -->
+      <div id="emptyStateContainer" class="hidden py-16 px-4 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+          <i class="fa-regular fa-folder-open"></i>
+        </div>
+        <h4 class="text-base font-semibold text-slate-800 mb-1">등록된 레퍼런스가 없습니다</h4>
+        <p class="text-sm text-slate-500">상단 입력창에 릴스, 쇼츠, 유튜브 링크를 붙여넣어 나만의 레퍼런스 보드를 채워보세요.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 썸네일 직접 수정/업로드 모달 -->
+  <div id="thumbModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">썸네일 이미지 변경</h3>
+        <button onclick="closeThumbModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        인스타그램 비공개/차단 등으로 자동 썸네일이 불러와지지 않은 경우, 캡처한 이미지 파일을 선택하거나 이미지 URL을 직접 입력할 수 있습니다.
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">이미지 URL 직접 입력</label>
+          <input
+            type="url"
+            id="customThumbUrlInput"
+            placeholder="https://example.com/thumbnail.jpg"
+            class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:border-indigo-500 outline-none"
+          />
+        </div>
+
+        <div class="relative flex py-1 items-center">
+          <div class="grow border-t border-slate-200"></div>
+          <span class="shrink mx-3 text-xs text-slate-400">또는 캡처 이미지 업로드</span>
+          <div class="grow border-t border-slate-200"></div>
+        </div>
+
+        <div>
+          <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-slate-100 transition">
+            <div class="flex flex-col items-center justify-center pt-2 pb-2">
+              <i class="fa-regular fa-image text-slate-400 text-xl mb-1"></i>
+              <p class="text-xs text-slate-600 font-medium">클릭하여 스크린샷/이미지 선택</p>
+            </div>
+            <input type="file" id="customThumbFileInput" accept="image/*" class="hidden" onchange="handleThumbFileUpload(event)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeThumbModal()" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">취소</button>
+        <button onclick="saveCustomThumbnail()" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 초기화 확인 모달 -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">데이터 초기화</h3>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        현재 저장된 모든 카테고리와 레퍼런스가 삭제되고 기본 샘플 데이터로 복원됩니다. 계속하시겠습니까?
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">취소</button>
+        <button onclick="confirmResetData()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer">초기화 실행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 초기 상수 및 상태 관리 (LocalStorage 기반)
+    // =========================================================================
+    const STORAGE_KEY_CATS = 'ref_archive_categories_v1';
+    const STORAGE_KEY_REFS = 'ref_archive_items_v1';
+
+    const DEFAULT_CATEGORIES = [
+      '패션/룩북',
+      '감성/일상',
+      '빠른컷/정보',
+      '유머/밈',
+      '브랜드/광고'
+    ];
+
+    const DEFAULT_REFERENCES = [
+      {
+        id: 'ref-sample-1',
+        category: '감성/일상',
+        title: '인스타그램 릴스 레퍼런스 (DfLgTHLF-jT)',
+        memo: '직접 등록한 원본 릴스 링크 · 썸네일 클릭 시 원본 이동',
+        url: 'https://www.instagram.com/reels/DfLgTHLF-jT/',
+        thumbnail: '',
+        platform: 'instagram',
+        createdAt: Date.now() - 300000
+      },
+      {
+        id: 'ref-sample-2',
+        category: '감성/일상',
+        title: 'Lofi Hip Hop Radio - Beats to Relax/Study to',
+        memo: '차분한 배경음악 및 루프 애니메이션 구도 참고용',
+        url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+        thumbnail: 'https://img.youtube.com/vi/jfKfPfyJRdk/hqdefault.jpg',
+        platform: 'youtube',
+        createdAt: Date.now() - 200000
+      },
+      {
+        id: 'ref-sample-3',
+        category: '빠른컷/정보',
+        title: '유튜브 쇼츠 숏폼 편집 리듬 & 트랜지션 샘플',
+        memo: '첫 2초 후킹 자막 배치 및 줌인 컷전환 템포 참고',
+        url: 'https://www.youtube.com/shorts/aqz-KE-bpKQ',
+        thumbnail: 'https://img.youtube.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+        platform: 'youtube',
+        createdAt: Date.now() - 100000
+      }
+    ];
+
+    let categories = [];
+    let references = [];
+    let selectedCategory = 'ALL';
+    let searchQuery = '';
+    let viewMode = 'table'; // 'table' | 'grid'
+    let editingThumbId = null;
+    let uploadedThumbDataUrl = null;
+
+    // 초기화 실행
+    document.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      renderCategories();
+      renderCategorySelect();
+      renderReferences();
+      setupSearchListeners();
+    });
+
+    function loadFromStorage() {
+      try {
+        const savedCats = localStorage.getItem(STORAGE_KEY_CATS);
+        const savedRefs = localStorage.getItem(STORAGE_KEY_REFS);
+
+        categories = savedCats ? JSON.parse(savedCats) : [...DEFAULT_CATEGORIES];
+        references = savedRefs ? JSON.parse(savedRefs) : [...DEFAULT_REFERENCES];
+
+        if (!savedCats) saveCategories();
+        if (!savedRefs) saveReferences();
+      } catch (e) {
+        console.error('로컬 스토리지 로드 오류:', e);
+        categories = [...DEFAULT_CATEGORIES];
+        references = [...DEFAULT_REFERENCES];
+      }
+    }
+
+    function saveCategories() {
+      localStorage.setItem(STORAGE_KEY_CATS, JSON.stringify(categories));
+    }
+
+    function saveReferences() {
+      localStorage.setItem(STORAGE_KEY_REFS, JSON.stringify(references));
+    }
+
+    // =========================================================================
+    // 2. 카테고리 관리 기능 (추가, 삭제, 필터 선택)
+    // =========================================================================
+    function renderCategories() {
+      const container = document.getElementById('categoryTabsContainer');
+      const totalCount = references.length;
+
+      // '전체' 버튼
+      const isAllActive = selectedCategory === 'ALL';
+      let html = `
+        <button
+          onclick="selectCategory('ALL')"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            isAllActive
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }"
+        >
+          <span>전체</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+            isAllActive ? 'bg-indigo-500 text-white' : 'bg-white text-slate-600'
+          }">${totalCount}</span>
+        </button>
+      `;
+
+      // 개별 카테고리 버튼
+      categories.forEach(cat => {
+        const count = references.filter(r => r.category === cat).length;
+        const isActive = selectedCategory === cat;
+        html += `
+          <div class="group inline-flex items-center rounded-xl text-xs font-semibold transition ${
+            isActive
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }">
+            <button
+              onclick="selectCategory('${escapeHtml(cat)}')"
+              class="pl-3.5 pr-2 py-1.5 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>${escapeHtml(cat)}</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+                isActive ? 'bg-indigo-500 text-white' : 'bg-white text-slate-600'
+              }">${count}</span>
+            </button>
+            <button
+              onclick="deleteCategory('${escapeHtml(cat)}')"
+              title="'${escapeHtml(cat)}' 카테고리 삭제"
+              class="pr-2.5 pl-1 py-1.5 opacity-60 hover:opacity-100 transition cursor-pointer ${
+                isActive ? 'text-indigo-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'
+              }"
+            >
+              <i class="fa-solid fa-xmark text-[11px]"></i>
+            </button>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderCategorySelect() {
+      const select = document.getElementById('refCategorySelect');
+      const currentVal = select.value;
+      select.innerHTML = categories
+        .map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+        .join('');
+
+      if (categories.includes(currentVal)) {
+        select.value = currentVal;
+      } else if (selectedCategory !== 'ALL' && categories.includes(selectedCategory)) {
+        select.value = selectedCategory;
+      }
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderReferences();
+      if (cat !== 'ALL') {
+        const select = document.getElementById('refCategorySelect');
+        if (categories.includes(cat)) select.value = cat;
+      }
+    }
+
+    function handleAddCategory(e) {
+      e.preventDefault();
+      const input = document.getElementById('newCategoryInput');
+      const name = input.value.trim();
+      if (!name) return;
+
+      if (categories.includes(name)) {
+        showToast('이미 존재하는 카테고리입니다.', 'warning');
+        return;
+      }
+
+      categories.push(name);
+      saveCategories();
+      input.value = '';
+      renderCategories();
+      renderCategorySelect();
+      showToast(`'${name}' 카테고리가 추가되었습니다.`, 'success');
+    }
+
+    function deleteCategory(catName) {
+      if (categories.length <= 1) {
+        showToast('최소 1개 이상의 카테고리가 필요합니다.', 'warning');
+        return;
+      }
+      categories = categories.filter(c => c !== catName);
+      saveCategories();
+
+      // 삭제된 카테고리에 속한 항목은 첫 번째 카테고리로 안전하게 이동
+      const fallbackCat = categories[0];
+      references = references.map(item =>
+        item.category === catName ? { ...item, category: fallbackCat } : item
+      );
+      saveReferences();
+
+      if (selectedCategory === catName) {
+        selectedCategory = 'ALL';
+      }
+      renderCategories();
+      renderCategorySelect();
+      renderReferences();
+      showToast(`'${catName}' 카테고리가 삭제되었습니다.`, 'info');
+    }
+
+    // =========================================================================
+    // 3. 자동 썸네일 & 메타데이터 추출 로직 (YouTube + Microlink/Noembed)
+    // =========================================================================
+    function detectPlatform(url) {
+      const lower = url.toLowerCase();
+      if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
+      if (lower.includes('instagram.com')) return 'instagram';
+      if (lower.includes('tiktok.com')) return 'tiktok';
+      if (lower.includes('pinterest.')) return 'pinterest';
+      return 'web';
+    }
+
+    function extractYouTubeId(url) {
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/
+      ];
+      for (const regex of patterns) {
+        const match = url.match(regex);
+        if (match && match[1]) return match[1];
+      }
+      return null;
+    }
+
+    async function fetchLinkMetadata(url) {
+      const platform = detectPlatform(url);
+      let result = {
+        platform,
+        title: '',
+        thumbnail: ''
+      };
+
+      // 1) 유튜브 / 쇼츠인 경우: 즉각 고화질 썸네일 URL 생성 + Noembed로 제목 조회
+      if (platform === 'youtube') {
+        const videoId = extractYouTubeId(url);
+        if (videoId) {
+          result.thumbnail = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+          try {
+            const res = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.title) result.title = data.title;
+            }
+          } catch (err) {
+            console.warn('YouTube 제목 추출 실패(기본값 사용):', err);
+          }
+          if (!result.title) result.title = `YouTube 영상 (${videoId})`;
+          return result;
+        }
+      }
+
+      // 2) 인스타그램 릴스, 틱톡, 핀터레스트, 일반 웹링크: Microlink 공개 OG 메타데이터 API 호출
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6500);
+
+        const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(url)}`;
+        const response = await fetch(apiUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (response.ok) {
+          const json = await response.json();
+          if (json.status === 'success' && json.data) {
+            if (json.data.title) {
+              result.title = json.data.title;
+            }
+            if (json.data.image && json.data.image.url) {
+              result.thumbnail = json.data.image.url;
+            } else if (json.data.logo && json.data.logo.url) {
+              result.thumbnail = json.data.logo.url;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('OG 메타데이터 추출 제한(플랫폼 차단/타임아웃):', err);
+      }
+
+      // 제목이 여전히 비어있을 경우 URL 경로 기반 깔끔한 기본 제목 생성
+      if (!result.title) {
+        try {
+          const urlObj = new URL(url);
+          const pathParts = urlObj.pathname.split('/').filter(Boolean);
+          const slug = pathParts[pathParts.length - 1] || urlObj.hostname;
+          const platformNames = {
+            instagram: 'Instagram 릴스/게시물',
+            tiktok: 'TikTok 영상',
+            pinterest: 'Pinterest 핀',
+            web: urlObj.hostname
+          };
+          result.title = `${platformNames[platform] || '콘텐츠 레퍼런스'} (${slug.slice(0, 18)})`;
+        } catch {
+          result.title = '새 콘텐츠 레퍼런스';
+        }
+      }
+
+      return result;
+    }
+
+    async function handleAddReference(e) {
+      e.preventDefault();
+
+      const category = document.getElementById('refCategorySelect').value;
+      const urlInput = document.getElementById('refUrlInput');
+      const titleInput = document.getElementById('refTitleInput');
+      const memoInput = document.getElementById('refMemoInput');
+      const submitBtn = document.getElementById('submitRefBtn');
+      const statusBadge = document.getElementById('extractStatusBadge');
+
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl) return;
+
+      // 로딩 상태 UI
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-70');
+      statusBadge.classList.remove('hidden');
+      statusBadge.classList.add('inline-flex');
+
+      try {
+        const meta = await fetchLinkMetadata(rawUrl);
+        const finalTitle = titleInput.value.trim() || meta.title;
+        const finalMemo = memoInput.value.trim();
+
+        const newItem = {
+          id: 'ref-' + Date.now(),
+          category,
+          title: finalTitle,
+          memo: finalMemo,
+          url: rawUrl,
+          thumbnail: meta.thumbnail,
+          platform: meta.platform,
+          createdAt: Date.now()
+        };
+
+        references.unshift(newItem);
+        saveReferences();
+
+        // 폼 초기화
+        urlInput.value = '';
+        titleInput.value = '';
+        memoInput.value = '';
+
+        renderCategories();
+        renderReferences();
+
+        if (meta.thumbnail) {
+          showToast('썸네일과 링크 정보가 자동으로 등록되었습니다!', 'success');
+        } else {
+          showToast('레퍼런스가 등록되었습니다. (플랫폼 보안으로 기본 카드가 적용됨)', 'info');
+        }
+      } catch (err) {
+        showToast('등록 중 오류가 발생했습니다.', 'warning');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-70');
+        statusBadge.classList.add('hidden');
+        statusBadge.classList.remove('inline-flex');
+      }
+    }
+
+    // =========================================================================
+    // 4. 레퍼런스 리스트 / 카드 뷰 렌더링
+    // =========================================================================
+    function getFilteredReferences() {
+      return references.filter(item => {
+        const matchCat = selectedCategory === 'ALL' || item.category === selectedCategory;
+        if (!matchCat) return false;
+
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        return (
+          item.title.toLowerCase().includes(q) ||
+          (item.memo && item.memo.toLowerCase().includes(q)) ||
+          item.url.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function renderReferences() {
+      const filtered = getFilteredReferences();
+      const tbody = document.getElementById('referenceTableBody');
+      const gridContainer = document.getElementById('gridViewContainer');
+      const emptyState = document.getElementById('emptyStateContainer');
+      const tableContainer = document.getElementById('tableViewContainer');
+      const countBadge = document.getElementById('itemCountBadge');
+      const filterTitle = document.getElementById('currentFilterTitle');
+
+      filterTitle.textContent = selectedCategory === 'ALL' ? '전체 레퍼런스' : `[${selectedCategory}] 레퍼런스`;
+      countBadge.textContent = `${filtered.length}건`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        gridContainer.innerHTML = '';
+        tableContainer.classList.add('hidden');
+        gridContainer.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      if (viewMode === 'table') {
+        tableContainer.classList.remove('hidden');
+        gridContainer.classList.add('hidden');
+      } else {
+        tableContainer.classList.add('hidden');
+        gridContainer.classList.remove('hidden');
+      }
+
+      // 1) 테이블 뷰 HTML 생성
+      tbody.innerHTML = filtered
+        .map((item, idx) => {
+          const num = idx + 1;
+          const thumbHtml = buildThumbnailMarkup(item, 'table');
+          return `
+            <tr class="hover:bg-slate-50/90 transition group">
+              <!-- 순번 -->
+              <td class="py-3.5 px-4 text-center font-semibold text-slate-400 text-xs">
+                ${num}
+              </td>
+
+              <!-- 썸네일 -->
+              <td class="py-3.5 px-4">
+                <div class="relative w-32 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group/thumb">
+                  <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="block w-full h-full">
+                    ${thumbHtml}
+                  </a>
+                  <button
+                    onclick="openThumbModal('${item.id}')"
+                    title="썸네일 이미지 직접 변경/업로드"
+                    class="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-md bg-slate-900/75 text-white text-[11px] flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 hover:bg-indigo-600 transition cursor-pointer"
+                  >
+                    <i class="fa-solid fa-camera"></i>
+                  </button>
+                </div>
+              </td>
+
+              <!-- 카테고리 변경 드롭다운 뱃지 -->
+              <td class="py-3.5 px-4">
+                <select
+                  onchange="updateItemCategory('${item.id}', this.value)"
+                  class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer transition"
+                >
+                  ${categories
+                    .map(
+                      c =>
+                        `<option value="${escapeHtml(c)}" ${
+                          c === item.category ? 'selected' : ''
+                        }>${escapeHtml(c)}</option>`
+                    )
+                    .join('')}
+                </select>
+              </td>
+
+              <!-- 제목 & 메모 (인라인 수정 가능) -->
+              <td class="py-3.5 px-4">
+                <div class="space-y-1">
+                  <input
+                    type="text"
+                    value="${escapeHtml(item.title)}"
+                    onchange="updateItemField('${item.id}', 'title', this.value)"
+                    class="w-full font-semibold text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-indigo-400 rounded-md px-1.5 py-0.5 text-sm outline-none transition"
+                    title="클릭하여 제목 수정"
+                  />
+                  <input
+                    type="text"
+                    value="${escapeHtml(item.memo || '')}"
+                    placeholder="+ 연출 포인트나 메모 입력..."
+                    onchange="updateItemField('${item.id}', 'memo', this.value)"
+                    class="w-full text-xs text-slate-500 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-indigo-400 rounded-md px-1.5 py-0.5 outline-none transition"
+                    title="클릭하여 메모 수정"
+                  />
+                </div>
+              </td>
+
+              <!-- 원본 URL 링크 + 복사 버튼 -->
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-2 max-w-xs">
+                  <a
+                    href="${escapeHtml(item.url)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-xs text-indigo-600 hover:text-indigo-800 hover:underline truncate font-medium flex items-center gap-1.5"
+                    title="${escapeHtml(item.url)}"
+                  >
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] shrink-0"></i>
+                    <span class="truncate">${escapeHtml(item.url)}</span>
+                  </a>
+                  <button
+                    onclick="copyUrl('${escapeHtml(item.url)}')"
+                    title="링크 복사"
+                    class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition shrink-0 cursor-pointer"
+                  >
+                    <i class="fa-regular fa-copy text-xs"></i>
+                  </button>
+                </div>
+              </td>
+
+              <!-- 관리 액션 -->
+              <td class="py-3.5 px-4 text-center">
+                <div class="inline-flex items-center gap-1">
+                  <a
+                    href="${escapeHtml(item.url)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="새 탭에서 열기"
+                    class="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                  >
+                    <i class="fa-solid fa-play text-xs"></i>
+                  </a>
+                  <button
+                    onclick="deleteReference('${item.id}')"
+                    title="레퍼런스 삭제"
+                    class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                  >
+                    <i class="fa-regular fa-trash-can text-xs"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // 2) 카드 그리드 뷰 HTML 생성
+      gridContainer.innerHTML = filtered
+        .map((item, idx) => {
+          const num = idx + 1;
+          const thumbHtml = buildThumbnailMarkup(item, 'grid');
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col group">
+              <div class="relative aspect-video bg-slate-100 overflow-hidden border-b border-slate-100">
+                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="block w-full h-full">
+                  ${thumbHtml}
+                </a>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[11px] font-bold backdrop-blur-xs">
+                  No.${num}
+                </span>
+                <button
+                  onclick="openThumbModal('${item.id}')"
+                  title="썸네일 변경"
+                  class="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-slate-900/75 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-indigo-600 transition cursor-pointer"
+                >
+                  <i class="fa-solid fa-camera"></i>
+                </button>
+              </div>
+
+              <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                      ${escapeHtml(item.category)}
+                    </span>
+                    <button
+                      onclick="deleteReference('${item.id}')"
+                      class="text-slate-400 hover:text-rose-600 text-xs p-1 cursor-pointer"
+                      title="삭제"
+                    >
+                      <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                  </div>
+
+                  <h4 class="font-bold text-sm text-slate-900 line-clamp-2 leading-snug">
+                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-600 transition">
+                      ${escapeHtml(item.title)}
+                    </a>
+                  </h4>
+
+                  <p class="text-xs text-slate-500 line-clamp-2">
+                    ${escapeHtml(item.memo || '등록된 연출 메모가 없습니다.')}
+                  </p>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <a
+                    href="${escapeHtml(item.url)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-xs font-medium text-indigo-600 hover:underline truncate flex items-center gap-1"
+                  >
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    <span class="truncate">${escapeHtml(item.url)}</span>
+                  </a>
+                  <button
+                    onclick="copyUrl('${escapeHtml(item.url)}')"
+                    class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md shrink-0 cursor-pointer"
+                  >
+                    복사
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    // 썸네일 렌더링 헬퍼 (이미지 로드 실패 시 플랫폼별 세련된 대체 카드 표시)
+    function buildThumbnailMarkup(item, mode) {
+      const platformStyles = {
+        instagram: {
+          bg: 'from-fuchsia-600 via-rose-500 to-amber-500',
+          icon: 'fa-brands fa-instagram',
+          label: 'Instagram Reels'
+        },
+        youtube: {
+          bg: 'from-rose-600 to-red-700',
+          icon: 'fa-brands fa-youtube',
+          label: 'YouTube'
+        },
+        tiktok: {
+          bg: 'from-slate-900 via-slate-800 to-cyan-900',
+          icon: 'fa-brands fa-tiktok',
+          label: 'TikTok'
+        },
+        pinterest: {
+          bg: 'from-red-600 to-rose-700',
+          icon: 'fa-brands fa-pinterest',
+          label: 'Pinterest'
+        },
+        web: {
+          bg: 'from-indigo-600 to-slate-800',
+          icon: 'fa-solid fa-globe',
+          label: 'Reference Link'
+        }
+      };
+
+      const style = platformStyles[item.platform] || platformStyles.web;
+      const fallbackHtml = `
+        <div class="w-full h-full bg-gradient-to-br ${style.bg} text-white flex flex-col items-center justify-center p-2 text-center select-none">
+          <i class="${style.icon} ${mode === 'grid' ? 'text-2xl mb-1.5' : 'text-lg mb-0.5'}"></i>
+          <span class="text-[10px] font-semibold tracking-tight opacity-90">${style.label}</span>
+        </div>
+      `;
+
+      if (!item.thumbnail) {
+        return fallbackHtml;
+      }
+
+      return `
+        <img
+          src="${escapeHtml(item.thumbnail)}"
+          alt="${escapeHtml(item.title)}"
+          class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          onerror="this.outerHTML=\`${fallbackHtml.replace(/"/g, '&quot;').replace(/\n/g, '')}\`"
+        />
+      `;
+    }
+
+    // =========================================================================
+    // 5. 인라인 수정, 삭제, 썸네일 모달, 검색, 유틸리티
+    // =========================================================================
+    function updateItemField(id, field, value) {
+      const trimmed = value.trim();
+      if (field === 'title' && !trimmed) {
+        renderReferences();
+        return;
+      }
+      references = references.map(item =>
+        item.id === id ? { ...item, [field]: trimmed } : item
+      );
+      saveReferences();
+      showToast('변경사항이 저장되었습니다.', 'success');
+    }
+
+    function updateItemCategory(id, newCat) {
+      references = references.map(item =>
+        item.id === id ? { ...item, category: newCat } : item
+      );
+      saveReferences();
+      renderCategories();
+      renderReferences();
+      showToast(`카테고리가 '${newCat}'(으)로 변경되었습니다.`, 'success');
+    }
+
+    function deleteReference(id) {
+      references = references.filter(item => item.id !== id);
+      saveReferences();
+      renderCategories();
+      renderReferences();
+      showToast('레퍼런스가 삭제되었습니다.', 'info');
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      const tableBtn = document.getElementById('viewTableBtn');
+      const gridBtn = document.getElementById('viewGridBtn');
+
+      if (mode === 'table') {
+        tableBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-800 shadow-2xs transition cursor-pointer';
+        gridBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        gridBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-800 shadow-2xs transition cursor-pointer';
+        tableBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+      renderReferences();
+    }
+
+    function setupSearchListeners() {
+      const desktopSearch = document.getElementById('searchInput');
+      const mobileSearch = document.getElementById('mobileSearchInput');
+
+      const handleInput = e => {
+        searchQuery = e.target.value.trim();
+        desktopSearch.value = searchQuery;
+        mobileSearch.value = searchQuery;
+        renderReferences();
+      };
+
+      desktopSearch.addEventListener('input', handleInput);
+      mobileSearch.addEventListener('input', handleInput);
+    }
+
+    // 썸네일 수동 변경 모달
+    function openThumbModal(id) {
+      editingThumbId = id;
+      uploadedThumbDataUrl = null;
+      const item = references.find(r => r.id === id);
+      const urlInput = document.getElementById('customThumbUrlInput');
+      urlInput.value = item && item.thumbnail && !item.thumbnail.startsWith('data:') ? item.thumbnail : '';
+      document.getElementById('customThumbFileInput').value = '';
+
+      const modal = document.getElementById('thumbModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeThumbModal() {
+      editingThumbId = null;
+      uploadedThumbDataUrl = null;
+      const modal = document.getElementById('thumbModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleThumbFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (event) {
+        // Canvas를 이용해 적절한 크기로 리사이즈하여 localStorage 용량 절약
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 480;
+          const scale = Math.min(1, maxWidth / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          uploadedThumbDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          showToast('이미지가 준비되었습니다. 저장하기를 눌러주세요.', 'info');
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveCustomThumbnail() {
+      if (!editingThumbId) return;
+      const urlVal = document.getElementById('customThumbUrlInput').value.trim();
+      const finalThumb = uploadedThumbDataUrl || urlVal;
+
+      references = references.map(item =>
+        item.id === editingThumbId ? { ...item, thumbnail: finalThumb } : item
+      );
+      saveReferences();
+      renderReferences();
+      closeThumbModal();
+      showToast('썸네일이 업데이트되었습니다.', 'success');
+    }
+
+    // 클립보드 복사 (iFrame 호환 execCommand 지원)
+    function copyUrl(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('링크가 클립보드에 복사되었습니다.', 'success');
+      } catch (err) {
+        showToast('복사에 실패했습니다.', 'warning');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // JSON 백업 내보내기 / 가져오기
+    function exportJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        categories,
+        references
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reference-board-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 다운로드되었습니다.', 'success');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (event) {
+        try {
+          const parsed = JSON.parse(event.target.result);
+          if (Array.isArray(parsed.categories) && Array.isArray(parsed.references)) {
+            categories = parsed.categories;
+            references = parsed.references;
+            selectedCategory = 'ALL';
+            saveCategories();
+            saveReferences();
+            renderCategories();
+            renderCategorySelect();
+            renderReferences();
+            showToast('레퍼런스 보드 데이터를 성공적으로 불러왔습니다!', 'success');
+          } else {
+            showToast('올바른 형식의 백업 JSON 파일이 아닙니다.', 'warning');
+          }
+        } catch (err) {
+          showToast('JSON 파일을 읽는 중 오류가 발생했습니다.', 'warning');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // 초기화 모달 제어
+    function openResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetData() {
+      categories = [...DEFAULT_CATEGORIES];
+      references = [...DEFAULT_REFERENCES];
+      selectedCategory = 'ALL';
+      saveCategories();
+      saveReferences();
+      renderCategories();
+      renderCategorySelect();
+      renderReferences();
+      closeResetModal();
+      showToast('기본 샘플 데이터로 초기화되었습니다.', 'info');
+    }
+
+    // XSS 방지 이스케이프
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // 토스트 알림 UI
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        warning: 'bg-rose-600 text-white border-rose-400',
+        info: 'bg-slate-800 text-white border-indigo-400'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-circle-exclamation text-white',
+        info: 'fa-circle-info text-indigo-400'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-l-4 text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type] || icons.info} text-sm"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
